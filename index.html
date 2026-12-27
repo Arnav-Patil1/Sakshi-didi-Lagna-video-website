@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d1b26">
   <title>Video</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
@@ -16,6 +17,7 @@
       height="1440"
       autoplay
       playsinline
+      webkit-playsinline
       loop
       preload="auto"
       poster="video/poster.jpeg"
@@ -86,6 +88,7 @@
         if (!unlockBound) return;
         unlockBound = false;
         document.removeEventListener("click", unlockAudio);
+        document.removeEventListener("touchend", unlockAudio);
         document.removeEventListener("keydown", unlockAudio);
       }
 
@@ -104,6 +107,7 @@
         if (unlockBound || failed) return;
         unlockBound = true;
         document.addEventListener("click", unlockAudio);
+        document.addEventListener("touchend", unlockAudio, { passive: true });
         document.addEventListener("keydown", unlockAudio);
       }
 
@@ -162,6 +166,12 @@
       });
 
       syncSoundLabel();
+
+      var posterImg = new Image();
+      posterImg.onload = function () {
+        if (!hasFrame && !failed) drawAmbient(posterImg, 1);
+      };
+      posterImg.src = video.poster;
 
       if (video.error || video.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) {
         showFallback();
