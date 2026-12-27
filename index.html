@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Video</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="stage">
+    <canvas id="ambient" class="ambient" width="24" height="32" aria-hidden="true"></canvas>
+    <video
+      id="intro-video"
+      width="1080"
+      height="1440"
+      autoplay
+      muted
+      playsinline
+      loop
+      preload="auto"
+      poster="video/poster.jpeg"
+    >
+      <source id="intro-source" src="video/intro.mp4" type="video/mp4">
+      <p class="no-video">Your browser does not support HTML5 video.</p>
+    </video>
+
+    <div id="fallback" class="fallback" role="alert" hidden>
+      <img src="video/poster.jpeg" width="960" height="1280" alt="" class="fallback-poster">
+      <p class="fallback-message">This video couldn't load. Refresh the page to try again.</p>
+    </div>
+
+    <button id="play-toggle" class="btn play-btn" type="button" hidden>Play video</button>
+    <button id="sound-toggle" class="btn sound-btn" type="button">Unmute</button>
+  </main>
+
+  <script>
+    (function () {
+      var video = document.getElementById("intro-video");
+      var source = document.getElementById("intro-source");
+      var ambient = document.getElementById("ambient");
+      var ctx = ambient.getContext("2d");
+      var fallback = document.getElementById("fallback");
+      var soundBtn = document.getElementById("sound-toggle");
+      var playBtn = document.getElementById("play-toggle");
+      var failed = false;
+      var hasFrame = false;
+      var rafId = null;
+
+      function drawAmbient(el, alpha) {
+        if (!ctx || failed) return;
+        ctx.globalAlpha = hasFrame ? alpha : 1;
+        ctx.drawImage(el, 0, 0, ambient.width, ambient.height);
+        hasFrame = true;
+      }
+
+      function renderLoop() {
+        rafId = null;
+        if (failed) return;
+        if (video.readyState >= 2) {
+          drawAmbient(video, 0.12);
+        }
+        if (!video.paused && !video.ended) {
+          scheduleFrame();
+        }
+      }
+
+      function scheduleFrame() {
+        if (rafId !== null || failed) return;
+        if (typeof video.requestVideoFrameCallback === "function") {
+          rafId = video.requestVideoFrameCallback(renderLoop);
+        } else {
+          rafId = requestAnimationFrame(renderLoop);
+        }
+      }
+
+      function stopAmbient() {
+        if (rafId === null) return;
+        if (typeof video.cancelVideoFrameCallback === "function") {
+          video.cancelVideoFrameCallback(rafId);
+        } else {
+          cancelAnimationFrame(rafId);
+        }
+        rafId = null;
+      }
+
+      function syncSoundLabel() {
+        soundBtn.textContent = video.muted || video.volume === 0 ? "Unmute" : "Mute";
+      }
+
+      function showFallback() {
+        if (failed) return;
+        failed = true;
+        stopAmbient();
+        ambient.hidden = true;
+        video.hidden = true;
+        soundBtn.hidden = true;
+        playBtn.hidden = true;
+        fallback.hidden = false;
+      }
+
+      function tryPlay() {
+        if (failed) return;
+        var promise = video.play();
+        if (promise && typeof promise.then === "function") {
+          promise.then(function () {
+            playBtn.hidden = true;
+            scheduleFrame();
+          }).catch(function (err) {
+            if (failed || (err && err.name === "NotSupportedError")) return;
+            playBtn.hidden = false;
+          });
+        }
+      }
+
+      source.addEventListener("error", showFallback);
+      video.addEventListener("error", showFallback);
+      video.addEventListener("loadeddata", function () {
+        drawAmbient(video, 1);
+      });
+      video.addEventListener("playing", function () {
+        playBtn.hidden = true;
+        scheduleFrame();
+      });
+      video.addEventListener("pause", stopAmbient);
+      video.addEventListener("volumechange", syncSoundLabel);
+
+      soundBtn.addEventListener("click", function () {
+        if (video.muted || video.volume === 0) {
+          video.muted = false;
+          if (video.volume === 0) video.volume = 1;
+        } else {
+          video.muted = true;
+        }
+      });
+
+      playBtn.addEventListener("click", tryPlay);
+
+      syncSoundLabel();
+
+      if (video.error || video.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) {
+        showFallback();
+      } else {
+        if (video.readyState >= 2) drawAmbient(video, 1);
+        tryPlay();
+      }
+    })();
+  </script>
+</body>
+</html>
